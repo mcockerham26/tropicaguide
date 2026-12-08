@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # tropicalguide
 
 A new Flutter project.
@@ -15,3 +16,7 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
+=======
+# tropicaguide
+TropicaGuide - Flutter Travel Planner Project 2
+>>>>>>> 05f815dafae723d8a9262cd701cd7a741a635b9e
