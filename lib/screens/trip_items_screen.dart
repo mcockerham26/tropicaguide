@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class TripItemsScreen extends StatelessWidget {
   final String tripId;
+  final String? ownerId;
+  final String role;
   final String title;
   final String collectionName;
   final String itemLabel;
@@ -11,6 +13,8 @@ class TripItemsScreen extends StatelessWidget {
 
   const TripItemsScreen({
     super.key,
+    this.ownerId,
+    this.role = 'owner',
     required this.tripId,
     required this.title,
     required this.collectionName,
@@ -56,11 +60,35 @@ class TripItemsScreen extends StatelessWidget {
 
     if (result != null && context.mounted) {
       try {
-        await items.add({
-          'name': result,
-          'completed': false,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
+        if (collectionName == 'packing') {
+          final normalized = result.trim().toLowerCase().replaceAll(
+            RegExp(r'\s+'),
+            ' ',
+          );
+
+          final itemId = Uri.encodeComponent(normalized);
+          final reference = items.doc('item_$itemId');
+
+          await FirebaseFirestore.instance.runTransaction((transaction) async {
+            final existing = await transaction.get(reference);
+
+            if (existing.exists) {
+              throw StateError('This packing item already exists.');
+            }
+
+            transaction.set(reference, {
+              'name': result.trim(),
+              'completed': false,
+              'createdAt': FieldValue.serverTimestamp(),
+            });
+          });
+        } else {
+          await items.add({
+            'name': result,
+            'completed': false,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
       } catch (e) {
         if (context.mounted) {
           ScaffoldMessenger.of(context)
@@ -84,6 +112,117 @@ class TripItemsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> assignItem(
+    BuildContext context,
+    DocumentReference<Map<String, dynamic>> reference,
+    String currentOwner,
+  ) async {
+    if (role == 'viewer') return;
+
+    String assignedTo = currentOwner;
+
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Assign Task'),
+        content: TextFormField(
+          initialValue: currentOwner,
+          onChanged: (value) => assignedTo = value,
+          decoration: const InputDecoration(
+            labelText: 'Traveler name',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, assignedTo.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    if (result != null && context.mounted) {
+      await updateItem(context, () => reference.update({'assignedTo': result}));
+    }
+  }
+
+  Future<void> resetChecklist(
+    BuildContext context,
+    CollectionReference<Map<String, dynamic>> items,
+  ) async {
+    if (role == 'viewer') return;
+
+    await updateItem(context, () async {
+      final snapshot = await items.get(const GetOptions(source: Source.server));
+
+      if (snapshot.docs.length > 500) {
+        throw StateError('Checklist exceeds reset limit.');
+      }
+
+      final batch = FirebaseFirestore.instance.batch();
+
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+
+        if (data['savedCompleted'] == null) {
+          batch.update(doc.reference, {
+            'savedCompleted': data['completed'] == true,
+            'completed': false,
+          });
+        } else {
+          batch.update(doc.reference, {'completed': false});
+        }
+      }
+
+      await batch.commit();
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Checklist reset.')));
+      }
+    });
+  }
+
+  Future<void> restoreChecklist(
+    BuildContext context,
+    CollectionReference<Map<String, dynamic>> items,
+  ) async {
+    if (role == 'viewer') return;
+
+    await updateItem(context, () async {
+      final snapshot = await items.get(const GetOptions(source: Source.server));
+
+      if (snapshot.docs.length > 500) {
+        throw StateError('Checklist exceeds restore limit.');
+      }
+
+      final batch = FirebaseFirestore.instance.batch();
+
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+
+        if (data.containsKey('savedCompleted')) {
+          batch.update(doc.reference, {
+            'completed': data['savedCompleted'] == true,
+            'savedCompleted': FieldValue.delete(),
+          });
+        }
+      }
+
+      await batch.commit();
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Checklist restored.')));
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
@@ -94,13 +233,34 @@ class TripItemsScreen extends StatelessWidget {
 
     final items = FirebaseFirestore.instance
         .collection('users')
-        .doc(user.uid)
+        .doc(ownerId ?? user.uid)
         .collection('trips')
         .doc(tripId)
         .collection(collectionName);
 
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        title: Text(title),
+        actions: [
+          if (collectionName == 'checklists' && role != 'viewer')
+            PopupMenuButton<String>(
+              onSelected: (value) {
+                if (value == 'reset') {
+                  resetChecklist(context, items);
+                } else {
+                  restoreChecklist(context, items);
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'reset', child: Text('Reset Checklist')),
+                PopupMenuItem(
+                  value: 'restore',
+                  child: Text('Restore Checklist'),
+                ),
+              ],
+            ),
+        ],
+      ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: items.orderBy('createdAt').snapshots(),
         builder: (context, snapshot) {
@@ -133,12 +293,14 @@ class TripItemsScreen extends StatelessWidget {
                   leading: checkable
                       ? Checkbox(
                           value: completed,
-                          onChanged: (value) => updateItem(
-                            context,
-                            () => document.reference.update({
-                              'completed': value ?? false,
-                            }),
-                          ),
+                          onChanged: role == 'viewer'
+                              ? null
+                              : (value) => updateItem(
+                                  context,
+                                  () => document.reference.update({
+                                    'completed': value ?? false,
+                                  }),
+                                ),
                         )
                       : const Icon(Icons.event, color: Colors.teal),
                   title: Text(
@@ -149,22 +311,40 @@ class TripItemsScreen extends StatelessWidget {
                           : TextDecoration.none,
                     ),
                   ),
-                  trailing: IconButton(
-                    tooltip: 'Delete',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () =>
-                        updateItem(context, () => document.reference.delete()),
-                  ),
+                  subtitle: collectionName == 'checklists'
+                      ? Text(
+                          'Assigned to: ${data['assignedTo'] ?? 'Unassigned'}',
+                        )
+                      : null,
+                  onTap: collectionName == 'checklists' && role != 'viewer'
+                      ? () => assignItem(
+                          context,
+                          document.reference,
+                          data['assignedTo']?.toString() ?? '',
+                        )
+                      : null,
+                  trailing: role == 'viewer'
+                      ? null
+                      : IconButton(
+                          tooltip: 'Delete',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => updateItem(
+                            context,
+                            () => document.reference.delete(),
+                          ),
+                        ),
                 ),
               );
             },
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => addItem(context, items),
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: role == 'viewer'
+          ? null
+          : FloatingActionButton(
+              onPressed: () => addItem(context, items),
+              child: const Icon(Icons.add),
+            ),
     );
   }
 }

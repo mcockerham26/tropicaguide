@@ -4,8 +4,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ItineraryScreen extends StatefulWidget {
   final String tripId;
+  final String? ownerId;
+  final String role;
 
-  const ItineraryScreen({super.key, required this.tripId});
+  const ItineraryScreen({
+    super.key,
+    this.ownerId,
+    this.role = 'owner',
+    required this.tripId,
+  });
 
   @override
   State<ItineraryScreen> createState() => _ItineraryScreenState();
@@ -15,7 +22,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   CollectionReference<Map<String, dynamic>> get items => FirebaseFirestore
       .instance
       .collection('users')
-      .doc(FirebaseAuth.instance.currentUser!.uid)
+      .doc(widget.ownerId ?? FirebaseAuth.instance.currentUser!.uid)
       .collection('trips')
       .doc(widget.tripId)
       .collection('itinerary');
@@ -227,7 +234,29 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                                 DateTime.now().millisecondsSinceEpoch;
                             await items.add(values);
                           } else {
-                            await existing.reference.update(values);
+                            await FirebaseFirestore.instance.runTransaction((
+                              transaction,
+                            ) async {
+                              final latest = await transaction.get(
+                                existing.reference,
+                              );
+
+                              if (!latest.exists) {
+                                throw StateError(
+                                  'This activity was deleted by another traveler.',
+                                );
+                              }
+
+                              if (latest.data()?['updatedAt'] !=
+                                  data['updatedAt']) {
+                                throw StateError(
+                                  'Another traveler changed this activity. '
+                                  'Cancel and reopen it before editing.',
+                                );
+                              }
+
+                              transaction.update(existing.reference, values);
+                            });
                           }
 
                           if (dialogContext.mounted) {
@@ -325,7 +354,9 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                     buildDefaultDragHandles: false,
                     itemCount: docs.length,
                     onReorder: (oldIndex, newIndex) {
-                      reorder(docs, oldIndex, newIndex);
+                      if (widget.role != 'viewer') {
+                        reorder(docs, oldIndex, newIndex);
+                      }
                     },
                     itemBuilder: (context, index) {
                       final doc = docs[index];
@@ -338,10 +369,12 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                       return Card(
                         key: ValueKey(doc.id),
                         child: ListTile(
-                          leading: ReorderableDragStartListener(
-                            index: index,
-                            child: const Icon(Icons.drag_handle),
-                          ),
+                          leading: widget.role == 'viewer'
+                              ? const Icon(Icons.event)
+                              : ReorderableDragStartListener(
+                                  index: index,
+                                  child: const Icon(Icons.drag_handle),
+                                ),
                           title: Text(data['name'] ?? ''),
                           subtitle: Text(
                             '${date == null ? "Set activity date" : formatDate(date)}\n'
@@ -350,17 +383,21 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                             '\$${((data['cost'] as num?) ?? 0).toStringAsFixed(2)}',
                           ),
                           isThreeLine: true,
-                          onTap: () => editActivity(existing: doc),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.delete_outline),
-                            onPressed: () async {
-                              try {
-                                await doc.reference.delete();
-                              } catch (e) {
-                                message('Unable to delete: $e');
-                              }
-                            },
-                          ),
+                          onTap: widget.role == 'viewer'
+                              ? null
+                              : () => editActivity(existing: doc),
+                          trailing: widget.role == 'viewer'
+                              ? null
+                              : IconButton(
+                                  icon: const Icon(Icons.delete_outline),
+                                  onPressed: () async {
+                                    try {
+                                      await doc.reference.delete();
+                                    } catch (e) {
+                                      message('Unable to delete: $e');
+                                    }
+                                  },
+                                ),
                         ),
                       );
                     },
@@ -370,10 +407,12 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => editActivity(),
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: widget.role == 'viewer'
+          ? null
+          : FloatingActionButton(
+              onPressed: () => editActivity(),
+              child: const Icon(Icons.add),
+            ),
     );
   }
 }

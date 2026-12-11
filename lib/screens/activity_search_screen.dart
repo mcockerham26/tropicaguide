@@ -4,8 +4,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ActivitySearchScreen extends StatefulWidget {
   final String tripId;
+  final String? ownerId;
+  final String role;
 
-  const ActivitySearchScreen({super.key, required this.tripId});
+  const ActivitySearchScreen({
+    super.key,
+    this.ownerId,
+    this.role = 'owner',
+    required this.tripId,
+  });
 
   @override
   State<ActivitySearchScreen> createState() => _ActivitySearchScreenState();
@@ -117,7 +124,7 @@ class _ActivitySearchScreenState extends State<ActivitySearchScreen> {
 
       await FirebaseFirestore.instance
           .collection('users')
-          .doc(user.uid)
+          .doc(widget.ownerId ?? user.uid)
           .collection('trips')
           .doc(widget.tripId)
           .collection('itinerary')
@@ -268,7 +275,9 @@ class _ActivitySearchScreenState extends State<ActivitySearchScreen> {
                           trailing: IconButton(
                             tooltip: 'Add to itinerary',
                             icon: const Icon(Icons.add_circle),
-                            onPressed: () => addActivity(activity),
+                            onPressed: widget.role == 'viewer'
+                                ? null
+                                : () => addActivity(activity),
                           ),
                         ),
                       );

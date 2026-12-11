@@ -3,13 +3,98 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    match /users/{userId} {
-      allow read, write: if request.auth != null
-        && request.auth.uid == userId;
+    function signedIn() {
+      return request.auth != null;
+    }
 
-      match /{document=**} {
-        allow read, write: if request.auth != null
-          && request.auth.uid == userId;
+    function isOwner(ownerId) {
+      return signedIn() &&
+        request.auth.uid == ownerId;
+    }
+
+    function tripExists(ownerId, tripId) {
+      return exists(
+        /databases/$(database)/documents/users/$(ownerId)/trips/$(tripId)
+      );
+    }
+
+    function memberExists(ownerId, tripId) {
+      return signedIn() && exists(
+        /databases/$(database)/documents/users/$(ownerId)/trips/$(tripId)/members/$(request.auth.uid)
+      );
+    }
+
+    function memberRole(ownerId, tripId) {
+      return get(
+        /databases/$(database)/documents/users/$(ownerId)/trips/$(tripId)/members/$(request.auth.uid)
+      ).data.role;
+    }
+
+    function canRead(ownerId, tripId) {
+      return tripExists(ownerId, tripId) &&
+        (
+          isOwner(ownerId) ||
+          (
+            memberExists(ownerId, tripId) &&
+            memberRole(ownerId, tripId) in ['editor', 'viewer']
+          )
+        );
+    }
+
+    function canEdit(ownerId, tripId) {
+      return tripExists(ownerId, tripId) &&
+        (
+          isOwner(ownerId) ||
+          (
+            memberExists(ownerId, tripId) &&
+            memberRole(ownerId, tripId) == 'editor'
+          )
+        );
+    }
+
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+
+      match /sharedTrips/{sharedId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      match /trips/{tripId} {
+        allow read: if isOwner(userId) ||
+          canRead(userId, tripId);
+
+        allow create, update, delete:
+          if isOwner(userId);
+
+        match /members/{memberId} {
+          allow read: if isOwner(userId) ||
+            (
+              signedIn() &&
+              request.auth.uid == memberId &&
+              tripExists(userId, tripId)
+            );
+
+          allow create, update:
+            if isOwner(userId) &&
+            tripExists(userId, tripId) &&
+            request.resource.data.role in ['editor', 'viewer'];
+
+          allow delete: if isOwner(userId);
+        }
+
+        match /{section}/{itemId} {
+          allow read:
+            if section in [
+              'itinerary', 'checklists', 'packing'
+            ] &&
+            canRead(userId, tripId);
+
+          allow create, update, delete:
+            if section in [
+              'itinerary', 'checklists', 'packing'
+            ] &&
+            canEdit(userId, tripId);
+        }
       }
     }
   }

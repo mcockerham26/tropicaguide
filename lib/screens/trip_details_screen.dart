@@ -1,3 +1,4 @@
+import 'invite_screen.dart';
 import 'ai_suggestions.dart';
 import 'activity_search_screen.dart';
 
@@ -10,10 +11,14 @@ import 'packing_list_screen.dart';
 class TripDetailsScreen extends StatelessWidget {
   final String tripTitle;
   final String tripId;
+  final String? ownerId;
+  final String role;
 
   const TripDetailsScreen({
     super.key,
     required this.tripTitle,
+    this.ownerId,
+    this.role = 'owner',
     required this.tripId,
   });
 
@@ -21,12 +26,6 @@ class TripDetailsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     void openScreen(Widget screen) {
       Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
-    }
-
-    void pending() {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Feature under development')),
-      );
     }
 
     return Scaffold(
@@ -41,29 +40,57 @@ class TripDetailsScreen extends StatelessWidget {
           _FeatureCard(
             title: 'Itinerary',
             icon: Icons.calendar_today,
-            onTap: () => openScreen(ItineraryScreen(tripId: tripId)),
+            onTap: () => openScreen(
+              ItineraryScreen(tripId: tripId, ownerId: ownerId, role: role),
+            ),
           ),
           _FeatureCard(
             title: 'Activities',
             icon: Icons.search,
-            onTap: () => openScreen(ActivitySearchScreen(tripId: tripId)),
+            onTap: () => openScreen(
+              ActivitySearchScreen(
+                tripId: tripId,
+                ownerId: ownerId,
+                role: role,
+              ),
+            ),
           ),
           _FeatureCard(
             title: 'Checklists',
             icon: Icons.check_circle,
-            onTap: () => openScreen(ChecklistScreen(tripId: tripId)),
+            onTap: () => openScreen(
+              ChecklistScreen(tripId: tripId, ownerId: ownerId, role: role),
+            ),
           ),
           _FeatureCard(
             title: 'Packing List',
             icon: Icons.luggage,
-            onTap: () => openScreen(PackingListScreen(tripId: tripId)),
+            onTap: () => openScreen(
+              PackingListScreen(tripId: tripId, ownerId: ownerId, role: role),
+            ),
           ),
           _FeatureCard(
             title: 'AI Suggestions',
             icon: Icons.smart_toy,
-            onTap: () => openScreen(AISuggestionsScreen(tripId: tripId)),
+            onTap: () => openScreen(
+              AISuggestionsScreen(tripId: tripId, ownerId: ownerId, role: role),
+            ),
           ),
-          _FeatureCard(title: 'Invite', icon: Icons.people, onTap: pending),
+          _FeatureCard(
+            title: 'Invite',
+            icon: Icons.people,
+            onTap: () {
+              if (role == 'owner') {
+                openScreen(InviteScreen(tripId: tripId));
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Only the owner can invite travelers.'),
+                  ),
+                );
+              }
+            },
+          ),
         ],
       ),
     );

@@ -6,8 +6,15 @@ import '../services/trip_ai.dart';
 
 class AISuggestionsScreen extends StatefulWidget {
   final String tripId;
+  final String? ownerId;
+  final String role;
 
-  const AISuggestionsScreen({super.key, required this.tripId});
+  const AISuggestionsScreen({
+    super.key,
+    this.ownerId,
+    this.role = 'owner',
+    required this.tripId,
+  });
 
   @override
   State<AISuggestionsScreen> createState() => _AISuggestionsScreenState();
@@ -28,7 +35,7 @@ class _AISuggestionsScreenState extends State<AISuggestionsScreen> {
 
   DocumentReference<Map<String, dynamic>> get trip => FirebaseFirestore.instance
       .collection('users')
-      .doc(FirebaseAuth.instance.currentUser!.uid)
+      .doc(widget.ownerId ?? FirebaseAuth.instance.currentUser!.uid)
       .collection('trips')
       .doc(widget.tripId);
 
@@ -97,7 +104,7 @@ class _AISuggestionsScreenState extends State<AISuggestionsScreen> {
   }
 
   Future<void> saveSuggestions() async {
-    if (result == null || saving) return;
+    if (result == null || saving || widget.role == 'viewer') return;
 
     setState(() => saving = true);
 
@@ -319,7 +326,10 @@ class _AISuggestionsScreenState extends State<AISuggestionsScreen> {
                   ),
                   const SizedBox(height: 12),
                   ElevatedButton(
-                    onPressed: saving || (result!['activities'] as List).isEmpty
+                    onPressed:
+                        widget.role == 'viewer' ||
+                            saving ||
+                            (result!['activities'] as List).isEmpty
                         ? null
                         : saveSuggestions,
                     child: Text(saving ? 'Saving...' : 'Add to Itinerary'),

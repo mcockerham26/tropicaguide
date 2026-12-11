@@ -1,3 +1,7 @@
+import '../services/firebase_services.dart';
+import 'profile_screen.dart';
+import 'shared_trips_screen.dart';
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -18,6 +22,26 @@ class DashboardScreen extends StatelessWidget {
         title: const Text('Delete Trip?'),
         content: const Text('Are you sure you want to delete this trip?'),
         actions: [
+          IconButton(
+            tooltip: 'My Profile',
+            icon: const Icon(Icons.person),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ProfileScreen()),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'Shared Trips',
+            icon: const Icon(Icons.groups),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SharedTripsScreen()),
+              );
+            },
+          ),
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
@@ -57,7 +81,20 @@ class DashboardScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Trips'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('My Trips'),
+            ValueListenableBuilder<String>(
+              valueListenable: FirebaseServices.welcomeMessage,
+              builder: (context, message, _) => Text(
+                message,
+                style: const TextStyle(fontSize: 11),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Sign Out',
