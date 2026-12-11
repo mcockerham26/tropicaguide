@@ -1,24 +1,69 @@
+import 'ai_suggestions.dart';
+import 'activity_search_screen.dart';
+
 import 'package:flutter/material.dart';
+
+import 'itinerary_screen.dart';
+import 'checklist_screen.dart';
+import 'packing_list_screen.dart';
 
 class TripDetailsScreen extends StatelessWidget {
   final String tripTitle;
+  final String tripId;
 
-  const TripDetailsScreen({super.key, required this.tripTitle});
+  const TripDetailsScreen({
+    super.key,
+    required this.tripTitle,
+    required this.tripId,
+  });
 
   @override
   Widget build(BuildContext context) {
+    void openScreen(Widget screen) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    }
+
+    void pending() {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Feature under development')),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(title: Text(tripTitle)),
       body: GridView.count(
-        crossAxisCount: 2,
         padding: const EdgeInsets.all(16),
-        children: const [
-          _FeatureCard(title: "Itinerary", icon: Icons.calendar_today),
-          _FeatureCard(title: "Activities", icon: Icons.search),
-          _FeatureCard(title: "Checklists", icon: Icons.check_circle),
-          _FeatureCard(title: "Packing List", icon: Icons.luggage),
-          _FeatureCard(title: "AI Suggestions", icon: Icons.smart_toy),
-          _FeatureCard(title: "Invite", icon: Icons.people),
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        childAspectRatio: 1.5,
+        children: [
+          _FeatureCard(
+            title: 'Itinerary',
+            icon: Icons.calendar_today,
+            onTap: () => openScreen(ItineraryScreen(tripId: tripId)),
+          ),
+          _FeatureCard(
+            title: 'Activities',
+            icon: Icons.search,
+            onTap: () => openScreen(ActivitySearchScreen(tripId: tripId)),
+          ),
+          _FeatureCard(
+            title: 'Checklists',
+            icon: Icons.check_circle,
+            onTap: () => openScreen(ChecklistScreen(tripId: tripId)),
+          ),
+          _FeatureCard(
+            title: 'Packing List',
+            icon: Icons.luggage,
+            onTap: () => openScreen(PackingListScreen(tripId: tripId)),
+          ),
+          _FeatureCard(
+            title: 'AI Suggestions',
+            icon: Icons.smart_toy,
+            onTap: () => openScreen(AISuggestionsScreen(tripId: tripId)),
+          ),
+          _FeatureCard(title: 'Invite', icon: Icons.people, onTap: pending),
         ],
       ),
     );
@@ -28,18 +73,23 @@ class TripDetailsScreen extends StatelessWidget {
 class _FeatureCard extends StatelessWidget {
   final String title;
   final IconData icon;
+  final VoidCallback onTap;
 
-  const _FeatureCard({required this.title, required this.icon});
+  const _FeatureCard({
+    required this.title,
+    required this.icon,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Card(
       child: InkWell(
-        onTap: () {},
+        onTap: onTap,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 50),
+            Icon(icon, size: 50, color: Colors.teal),
             const SizedBox(height: 10),
             Text(title),
           ],

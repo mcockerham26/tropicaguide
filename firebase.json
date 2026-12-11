@@ -1,0 +1,25 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "tropicaguide-4bbba",
+          "appId": "1:264024123532:android:186f5f95cdf9186be1b3a9",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "tropicaguide-4bbba",
+          "configurations": {
+            "android": "1:264024123532:android:186f5f95cdf9186be1b3a9",
+            "web": "1:264024123532:web:a5e8ace0954a6329e1b3a9"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}
