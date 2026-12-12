@@ -22,26 +22,6 @@ class DashboardScreen extends StatelessWidget {
         title: const Text('Delete Trip?'),
         content: const Text('Are you sure you want to delete this trip?'),
         actions: [
-          IconButton(
-            tooltip: 'My Profile',
-            icon: const Icon(Icons.person),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ProfileScreen()),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: 'Shared Trips',
-            icon: const Icon(Icons.groups),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const SharedTripsScreen()),
-              );
-            },
-          ),
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
@@ -96,6 +76,26 @@ class DashboardScreen extends StatelessWidget {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'My Profile',
+            icon: const Icon(Icons.person),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ProfileScreen()),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'Shared Trips',
+            icon: const Icon(Icons.groups),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SharedTripsScreen()),
+              );
+            },
+          ),
           IconButton(
             tooltip: 'Sign Out',
             icon: const Icon(Icons.logout),

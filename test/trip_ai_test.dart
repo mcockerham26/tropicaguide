@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/services/trip_ai.dart';
+import 'package:tropicalguide/services/trip_ai.dart';
 
 void main() {
   test('Recommendations respect budget and time', () {
