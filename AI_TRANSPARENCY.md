@@ -6,21 +6,11 @@ TropicaGuide - Mobile Application Development Project 2
 ## AI Tool Used
 ChatGPT
 
-## Purpose of AI Assistance
+## AI-Assisted Development
 
-Maya Cockerham used ChatGPT during development to assist with:
+ChatGPT was used as a supplementary development resource to assist with code implementation, technical troubleshooting, Firebase configuration, debugging, testing and documentation.
 
-- Flutter and Dart implementation
-- Firebase configuration
-- Authentication integration
-- Firestore database structure
-- Security rules
-- Collaborative trip functionality
-- Recommendation algorithm development
-- Debugging and troubleshooting
-- Automated test development
-- Git merge conflict resolution
-- Technical documentation
+AI-assisted code was reviewed, integrated and tested throughout development.
 
 ## Human Verification
 
